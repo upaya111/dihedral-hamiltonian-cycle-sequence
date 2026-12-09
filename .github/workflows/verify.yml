@@ -1,0 +1,46 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: Python verification (verify.py)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run standalone verification script
+        run: python3 verify.py
+
+  lean:
+    name: Lean 4 build & axiom audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4 toolchain
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cache Lean build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            lean/.lake/build
+          key: lean-${{ runner.os }}-${{ hashFiles('lean/lean-toolchain', 'lean/lakefile.toml', 'lean/DihedralSeq.lean', 'lean/DihedralSeq/*.lean') }}
+      - name: Build Lean 4 formalization (zero errors, zero warnings)
+        working-directory: lean
+        run: |
+          set -o pipefail
+          lake build 2>&1 | tee build.log
+          if grep -E '(^| )warning:' build.log; then
+            echo "Build produced warnings!"
+            exit 1
+          fi
+      - name: Run hygiene & Lean.collectAxioms audit
+        run: python3 scripts/audit_axioms.py

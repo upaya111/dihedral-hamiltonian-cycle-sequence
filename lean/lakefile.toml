@@ -1,0 +1,6 @@
+name = "DihedralSeq"
+version = "0.1.0"
+defaultTargets = ["DihedralSeq"]
+
+[[lean_lib]]
+name = "DihedralSeq"
